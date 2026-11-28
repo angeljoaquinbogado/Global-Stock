@@ -377,6 +377,153 @@ export async function generateIntelligenceAnswer({
   }
 }
 
+export async function generateProductImageAnswer({
+  name,
+  category
+}: {
+  name: string;
+  category?: string;
+}): Promise<{ mimeType: string; base64: string }> {
+  const config = providerConfig();
+  if (config.provider === "none") {
+    throw new IntelligenceNotConfiguredError();
+  }
+
+  const safeName = name.replace(/[\x00-\x1F\x7F]/g, " ").trim().slice(0, 120);
+  const safeCategory = (category ?? "")
+    .replace(/[\x00-\x1F\x7F]/g, " ")
+    .trim()
+    .slice(0, 80);
+
+  const prompt = [
+    "Clean studio product photograph on a soft neutral light background.",
+    `Product: ${safeName}.`,
+    safeCategory ? `Category: ${safeCategory}.` : "",
+    "Centered single item, crisp commercial lighting, realistic retail catalog style, no text, no watermark, no logos."
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  if (config.provider === "gemini") {
+    const models = [
+      process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-2.5-flash-image",
+      "gemini-2.0-flash-exp-image-generation"
+    ].filter((value, index, self) => Boolean(value) && self.indexOf(value) === index);
+
+    let lastError: unknown = null;
+    for (const imageModel of models) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 25_000);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(imageModel)}:generateContent`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "x-goog-api-key": config.apiKey
+          },
+          signal: controller.signal,
+          cache: "no-store",
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ["IMAGE"]
+            }
+          })
+        });
+
+        const payload = (await response.json().catch(() => ({}))) as {
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{
+                inlineData?: { mimeType?: string; data?: string };
+              }>;
+            };
+          }>;
+          error?: { message?: string };
+        };
+
+        if (!response.ok) {
+          lastError = new IntelligenceProviderError(
+            response.status,
+            payload.error?.message || `Gemini image returned HTTP ${response.status}`
+          );
+          if ([400, 404].includes(response.status)) continue;
+          throw lastError;
+        }
+
+        const part = payload.candidates?.[0]?.content?.parts?.find(
+          (item) =>
+            item.inlineData?.data &&
+            /^image\/(png|jpeg|webp)$/i.test(item.inlineData.mimeType || "")
+        );
+
+        if (part?.inlineData?.data && part.inlineData.mimeType) {
+          return {
+            mimeType: part.inlineData.mimeType.toLowerCase(),
+            base64: part.inlineData.data
+          };
+        }
+
+        lastError = new IntelligenceProviderError(
+          503,
+          "Gemini image generation returned no image."
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new IntelligenceProviderError(503, "Image generation unavailable.");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25_000);
+  try {
+    const baseEndpoint = config.endpoint.replace(/\/chat\/completions\/?$/i, "");
+    const imageEndpoint = `${baseEndpoint}/images/generations`;
+    const response = await fetch(imageEndpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {})
+      },
+      signal: controller.signal,
+      cache: "no-store",
+      body: JSON.stringify({
+        model: process.env.OPENAI_IMAGE_MODEL?.trim() || "gpt-image-1",
+        prompt,
+        size: "1024x1024",
+        response_format: "b64_json"
+      })
+    });
+
+    const payload = (await response.json().catch(() => ({}))) as {
+      data?: Array<{ b64_json?: string }>;
+      error?: { message?: string };
+    };
+
+    if (!response.ok) {
+      throw new IntelligenceProviderError(
+        response.status,
+        payload.error?.message || `Image provider returned HTTP ${response.status}`
+      );
+    }
+
+    const base64 = payload.data?.[0]?.b64_json;
+    if (!base64) {
+      throw new IntelligenceProviderError(503, "Image provider returned empty data.");
+    }
+    return { mimeType: "image/png", base64 };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 
 export type DocumentExtraction = {
   supplier: string;

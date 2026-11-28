@@ -96,6 +96,7 @@ type IntegrationAccount = {
   status: string;
   scopes: string[];
   last_synced_at: string | null;
+  last_error?: string | null;
 };
 
 type Props = {
@@ -502,6 +503,14 @@ export function ConnectedCommerceHub({
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
   const [requestingIntegration, setRequestingIntegration] = useState(false);
   const [authorizingConnector, setAuthorizingConnector] = useState(false);
+  const [connectDisplayName, setConnectDisplayName] = useState("");
+  const [connectStoreUrl, setConnectStoreUrl] = useState("");
+  const [connectStoreId, setConnectStoreId] = useState("");
+  const [connectAccessToken, setConnectAccessToken] = useState("");
+  const [connectConsumerKey, setConnectConsumerKey] = useState("");
+  const [connectConsumerSecret, setConnectConsumerSecret] = useState("");
+  const [connectingPlatform, setConnectingPlatform] = useState(false);
+  const [syncingAccountId, setSyncingAccountId] = useState<string | null>(null);
 
   const selectedProviderMeta =
     providerMethods[language].find(
@@ -509,12 +518,13 @@ export function ConnectedCommerceHub({
     ) ?? providerMethods[language][0];
   const selectedProviderReady =
     readiness?.[selectedProvider] ?? false;
+  const selectedProviderAccounts = integrationAccounts.filter(
+    (account) => account.provider === selectedProvider
+  );
   const selectedProviderAccount =
-    integrationAccounts.find(
-      (account) =>
-        account.provider === selectedProvider &&
-        account.status === "connected"
-    ) ?? null;
+    selectedProviderAccounts.find((account) => account.status === "connected") ??
+    selectedProviderAccounts[0] ??
+    null;
 
   const detectedProvider = preview
     ? providerFromPlatform(preview.platform)
@@ -574,7 +584,7 @@ export function ConnectedCommerceHub({
     const { data } = await supabase
       .from("global_stock_integration_accounts")
       .select(
-        "id,provider,external_account_id,display_name,status,scopes,last_synced_at"
+        "id,provider,external_account_id,display_name,status,scopes,last_synced_at,last_error"
       )
       .eq("business_id", businessId)
       .order("updated_at", { ascending: false });
@@ -588,6 +598,7 @@ export function ConnectedCommerceHub({
         status: string;
         scopes: string[];
         last_synced_at: string | null;
+        last_error: string | null;
       }>)
         .filter((account) =>
           [
@@ -883,32 +894,219 @@ export function ConnectedCommerceHub({
     }
   }
 
-  async function disconnectProvider(
-    provider: keyof IntegrationReadiness
-  ) {
+  async function connectPlatformAccount() {
+    if (connectingPlatform) return;
+    setError("");
+    setMessage("");
+
+    if (demoMode || !businessId) {
+      setError("La conexión real de tiendas requiere una cuenta verificada.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    if (!session?.access_token) {
+      setError("Iniciá sesión para conectar una tienda.");
+      return;
+    }
+
+    setConnectingPlatform(true);
+    try {
+      const response = await fetch("/api/integrations/connect", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          businessId,
+          provider: selectedProvider,
+          displayName: connectDisplayName.trim() || undefined,
+          credentials: {
+            storeUrl: connectStoreUrl.trim() || undefined,
+            storeId: connectStoreId.trim() || undefined,
+            accessToken: connectAccessToken.trim() || undefined,
+            consumerKey: connectConsumerKey.trim() || undefined,
+            consumerSecret: connectConsumerSecret.trim() || undefined
+          }
+        })
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        accountId?: string;
+        displayName?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "No se pudo validar la conexión con la plataforma.");
+        return;
+      }
+
+      setConnectAccessToken("");
+      setConnectConsumerKey("");
+      setConnectConsumerSecret("");
+      setConnectDisplayName("");
+      setConnectStoreId("");
+      setConnectStoreUrl("");
+      await reloadIntegrationAccounts();
+      setMessage(
+        `${payload.displayName || selectedProviderMeta.name} conectada correctamente.`
+      );
+      if (payload.accountId) {
+        void syncPlatformAccount(payload.accountId);
+      }
+    } catch {
+      setError("Error de red al conectar con la plataforma.");
+    } finally {
+      setConnectingPlatform(false);
+    }
+  }
+
+  async function savePendingPlatformRequest() {
+    if (requestingIntegration) return;
+    setError("");
+    setMessage("");
+    if (demoMode || !businessId) {
+      setError("Guardá solicitudes desde una cuenta real verificada.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    if (!supabase || !session?.user?.id) {
+      setError("Iniciá sesión para registrar una solicitud.");
+      return;
+    }
+
+    let cleanUrl: string | null = null;
+    if (connectStoreUrl.trim()) {
+      try {
+        const parsed = new URL(normalizeUrl(connectStoreUrl));
+        if (parsed.protocol !== "https:") throw new Error("https");
+        cleanUrl = parsed.origin;
+      } catch {
+        setError("La URL debe ser pública y comenzar con https://.");
+        return;
+      }
+    }
+
+    setRequestingIntegration(true);
+    try {
+      const { error: insertError } = await supabase
+        .from("global_stock_integration_requests")
+        .insert({
+          business_id: businessId,
+          created_by: session.user.id,
+          provider: selectedProvider,
+          display_name: connectDisplayName.trim() || selectedProviderMeta.name,
+          store_url: cleanUrl,
+          status: "requested"
+        });
+
+      if (insertError) {
+        setError("No se pudo guardar como pendiente de credenciales (verificá permisos de administrador o si ya existe una solicitud igual).");
+        return;
+      }
+
+      setConnectDisplayName("");
+      setConnectStoreUrl("");
+      setMessage("Tienda guardada como pendiente de credenciales.");
+    } finally {
+      setRequestingIntegration(false);
+    }
+  }
+
+  async function syncPlatformAccount(accountId: string) {
+    if (!businessId || demoMode || syncingAccountId) return;
+    setError("");
+    setSyncingAccountId(accountId);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+      if (!session?.access_token) {
+        setError("Iniciá sesión para sincronizar.");
+        return;
+      }
+
+      const response = await fetch("/api/integrations/sync", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ businessId, accountId })
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        syncedAt?: string;
+        store?: ConnectedStore;
+        products?: ConnectedProduct[];
+      };
+
+      await reloadIntegrationAccounts();
+
+      if (!response.ok || !payload.ok || !payload.store || !Array.isArray(payload.products)) {
+        setError(payload.error || "Error de sincronización con la plataforma.");
+        return;
+      }
+
+      const catalog: ConnectedCatalogPayload = {
+        verified: true,
+        source: payload.store.platform,
+        currency: payload.store.currency || "ARS",
+        products: payload.products,
+        syncedAt: payload.syncedAt || new Date().toISOString()
+      };
+      onCatalogSync(payload.store, catalog);
+      setCatalogProducts(payload.products);
+      setSyncedCount(payload.products.length);
+      setMissingCostCount(
+        payload.products.filter(
+          (product) =>
+            product.cost === null || !Number.isFinite(Number(product.cost))
+        ).length
+      );
+      setMessage(
+        `Sincronización completada: ${payload.products.length} productos importados desde ${payload.store.name}.`
+      );
+    } catch {
+      setError("Error de conexión al sincronizar la tienda.");
+    } finally {
+      setSyncingAccountId(null);
+    }
+  }
+
+  async function disconnectAccount(accountId: string) {
     if (!businessId) return;
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
     const { error: disconnectError } = await supabase.rpc(
-      "global_stock_disconnect_integration",
+      "global_stock_disconnect_integration_account",
       {
         target_business_id: businessId,
-        target_provider: provider
+        target_account_id: accountId
       }
     );
 
     if (disconnectError) {
       setError(
         language === "es"
-          ? "No se pudo desconectar la integración."
-          : "Could not disconnect the integration."
+          ? "No se pudo desconectar esta tienda."
+          : "Could not disconnect this store."
       );
       return;
     }
 
     await reloadIntegrationAccounts();
+    setMessage("Tienda desconectada; las demás cuentas siguen activas.");
   }
 
   async function disconnect() {
@@ -923,8 +1121,11 @@ export function ConnectedCommerceHub({
         }
       );
 
-      if (businessId) {
-        await disconnectProvider("custom");
+      const customAccount = integrationAccounts.find(
+        (account) => account.provider === "custom"
+      );
+      if (businessId && customAccount) {
+        await disconnectAccount(customAccount.id);
       }
     } finally {
       setStore(null);
@@ -957,24 +1158,53 @@ export function ConnectedCommerceHub({
         <div className="mt-5 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
           {providerMethods[language].map((provider) => {
             const ready = readiness?.[provider.id] ?? false;
-            const connected = integrationAccounts.some(
-              (account) =>
-                account.provider === provider.id &&
-                account.status === "connected"
+            const providerAccounts = integrationAccounts.filter(
+              (account) => account.provider === provider.id
+            );
+            const connected = providerAccounts.some(
+              (account) => account.status === "connected"
+            );
+            const hasSyncError = !connected && providerAccounts.some(
+              (account) => account.status === "error"
+            );
+            const hasPending = !connected && !hasSyncError && providerAccounts.some(
+              (account) => account.status === "pending_credentials"
             );
             const active = selectedProvider === provider.id;
+
+            const badgeClass = connected
+              ? "border-emerald-500/25 bg-emerald-500/8 text-emerald-600"
+              : hasSyncError
+                ? "border-red-500/25 bg-red-500/8 text-red-500"
+                : hasPending || ready
+                  ? "border-amber-500/25 bg-amber-500/8 text-amber-600"
+                  : "border-[var(--apex-border)] bg-[var(--apex-bg)] text-[var(--apex-muted)]";
+
+            const badgeLabel = connected
+              ? "Conectada"
+              : hasSyncError
+                ? "Error de sincronización"
+                : hasPending
+                  ? "Pendiente de credenciales"
+                  : ready
+                    ? "Lista para conectar"
+                    : "Desconectada";
 
             return (
               <button
                 key={provider.name}
                 type="button"
-                onClick={() => setSelectedProvider(provider.id)}
+                onClick={() => {
+                  setSelectedProvider(provider.id);
+                  setError("");
+                  setMessage("");
+                }}
                 aria-pressed={active}
                 className={
                   "rounded-2xl border p-4 text-left transition " +
                   (active
-                    ? "border-[#8F0000]/60 bg-[#8F0000]/[0.07] shadow-[0_12px_34px_rgba(143,0,0,.12)]"
-                    : "border-[var(--apex-border)] bg-[var(--apex-surface-strong)] hover:border-[#8F0000]/30")
+                    ? "border-[var(--apex-accent)] bg-[var(--apex-accent-soft)] shadow-[0_8px_24px_rgba(0,0,0,.06)]"
+                    : "border-[var(--apex-border)] bg-[var(--apex-surface-strong)] hover:border-[var(--apex-accent)]/40")
                 }
               >
                 <div className="flex items-start justify-between gap-2">
@@ -987,56 +1217,18 @@ export function ConnectedCommerceHub({
                   <span
                     className={
                       "rounded-full border px-2 py-1 text-[8px] font-bold uppercase tracking-[0.08em] " +
-                      (connected
-                        ? "border-emerald-500/25 bg-emerald-500/8 text-emerald-600"
-                        : ready
-                          ? "border-sky-500/25 bg-sky-500/8 text-sky-600"
-                          : "border-amber-500/20 bg-amber-500/8 text-amber-500")
+                      badgeClass
                     }
                   >
-                    {connected
-                      ? language === "es"
-                        ? "Conectado"
-                        : "Connected"
-                      : ready
-                        ? language === "es"
-                          ? "Configurado"
-                          : "Configured"
-                        : language === "es"
-                          ? "Pendiente"
-                          : language === "pt"
-                            ? "Pendente"
-                            : language === "fr"
-                              ? "En attente"
-                              : language === "de"
-                                ? "Ausstehend"
-                                : "Pending"}
+                    {badgeLabel}
                   </span>
                 </div>
                 <p className="mt-2 text-[10px] leading-5 text-[var(--apex-muted)]">
                   {provider.detail}
                 </p>
                 <div className="mt-3 flex items-center justify-between text-[9px] font-bold uppercase tracking-[0.08em]">
-                  <span className={active ? "text-[#8F0000]" : "text-[var(--apex-muted)]"}>
-                    {active
-                      ? language === "es"
-                        ? "Seleccionado"
-                        : language === "pt"
-                          ? "Selecionado"
-                          : language === "fr"
-                            ? "Sélectionné"
-                            : language === "de"
-                              ? "Ausgewählt"
-                              : "Selected"
-                      : language === "es"
-                        ? "Elegir canal"
-                        : language === "pt"
-                          ? "Escolher canal"
-                          : language === "fr"
-                            ? "Choisir"
-                            : language === "de"
-                              ? "Auswählen"
-                              : "Choose channel"}
+                  <span className={active ? "text-[var(--apex-accent)]" : "text-[var(--apex-muted)]"}>
+                    {active ? "Seleccionada" : "Elegir canal"}
                   </span>
                   {active && <CheckCircle2 size={14} />}
                 </div>
@@ -1046,7 +1238,7 @@ export function ConnectedCommerceHub({
         </div>
 
         {selectedProvider !== "custom" && (
-          <div id="integration-channel-panel" className="mt-4 scroll-mt-24 rounded-[22px] border border-[var(--apex-border)] bg-[var(--apex-bg)] p-4">
+          <div id="integration-channel-panel" className="mt-4 scroll-mt-24 rounded-[22px] border border-[var(--apex-border)] bg-[var(--apex-bg)] p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold">
@@ -1058,75 +1250,176 @@ export function ConnectedCommerceHub({
               </div>
               <span
                 className={
-                  "shrink-0 rounded-full border px-3 py-2 text-[10px] font-bold uppercase tracking-[0.08em] " +
-                  (selectedProviderAccount
+                  "shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.08em] " +
+                  (selectedProviderAccount?.status === "connected"
                     ? "border-emerald-500/25 bg-emerald-500/8 text-emerald-600"
-                    : selectedProviderReady
-                      ? "border-sky-500/25 bg-sky-500/8 text-sky-600"
-                      : "border-amber-500/20 bg-amber-500/8 text-amber-600")
+                    : selectedProviderAccount?.status === "error"
+                      ? "border-red-500/25 bg-red-500/8 text-red-500"
+                      : selectedProviderAccount?.status === "pending_credentials"
+                        ? "border-amber-500/25 bg-amber-500/8 text-amber-600"
+                        : "border-[var(--apex-border)] bg-[var(--apex-surface-strong)] text-[var(--apex-muted)]")
                 }
               >
-                {selectedProviderAccount
-                  ? language === "es"
-                    ? "Conectado"
-                    : "Connected"
-                  : selectedProviderReady
-                    ? language === "es"
-                      ? "Aplicación configurada"
-                      : "App configured"
-                    : language === "es"
-                      ? "Configuración pendiente"
-                      : "Setup pending"}
+                {selectedProviderAccount?.status === "connected"
+                  ? "Conectada"
+                  : selectedProviderAccount?.status === "error"
+                    ? "Error de sincronización"
+                    : selectedProviderAccount?.status === "pending_credentials"
+                      ? "Pendiente de credenciales"
+                      : "Desconectada"}
               </span>
             </div>
-            {selectedProviderAccount ? (
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <p className="text-[10px] leading-5 text-[var(--apex-muted)]">
-                  {selectedProviderAccount.display_name ||
-                    selectedProviderAccount.external_account_id ||
-                    selectedProviderMeta.name}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void disconnectProvider(selectedProvider)
-                  }
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--apex-border)] px-3 text-xs font-semibold"
-                >
-                  <Unplug size={13} />
-                  {language === "es" ? "Desconectar" : "Disconnect"}
-                </button>
-              </div>
-            ) : (
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="max-w-3xl text-[10px] leading-5 text-[var(--apex-muted)]">
-                  {selectedProviderReady
-                    ? language === "es"
-                      ? "La aplicación oficial está configurada. La cuenta comercial deberá autorizar permisos mediante OAuth/API; Global Stock nunca pedirá la contraseña del proveedor."
-                      : "The official app is configured. The business account must grant scopes through OAuth/API; Global Stock never asks for the provider password."
-                    : language === "es"
-                      ? "La aplicación oficial de este proveedor todavía no está configurada en Global Stock. Podés registrar la solicitud sin dar acceso a datos privados."
-                      : "The official provider app is not configured in Global Stock yet. You can register a request without granting private data access."}
-                </p>
-                {preview && (
-                  <button
-                    type="button"
-                    disabled={requestingIntegration}
-                    onClick={() => void requestIntegration("platform")}
-                    className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#8F0000] px-4 text-xs font-semibold text-white disabled:opacity-50"
+
+            {selectedProviderAccounts.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {selectedProviderAccounts.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--apex-border)] bg-[var(--apex-surface-strong)] px-3.5 py-2.5"
                   >
-                    <ShieldCheck size={14} />
-                    {language === "es"
-                      ? selectedProviderReady
-                        ? "Solicitar autorización oficial"
-                        : "Solicitar integración"
-                      : selectedProviderReady
-                        ? "Request official authorization"
-                        : "Request integration"}
-                  </button>
-                )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold">
+                        {acc.display_name || acc.external_account_id || selectedProviderMeta.name}
+                      </p>
+                      <p className="text-[11px] text-[var(--apex-muted)]">
+                        {acc.status === "connected"
+                          ? "Conectada"
+                          : acc.status === "error"
+                            ? `Error de sincronización${acc.last_error ? `: ${acc.last_error}` : ""}`
+                            : acc.status === "pending_credentials"
+                              ? "Pendiente de credenciales"
+                              : "Desconectada"}
+                        {acc.last_synced_at
+                          ? ` · Última sinc.: ${new Date(acc.last_synced_at).toLocaleString("es-AR")}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={syncingAccountId === acc.id}
+                        onClick={() => void syncPlatformAccount(acc.id)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--apex-border)] px-3 text-xs font-semibold hover:border-[var(--apex-accent)] disabled:opacity-40"
+                      >
+                        <RefreshCw size={13} className={syncingAccountId === acc.id ? "animate-spin" : ""} />
+                        {syncingAccountId === acc.id ? "Sincronizando…" : "Sincronizar"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void disconnectAccount(acc.id)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[var(--apex-border)] px-3 text-xs font-semibold text-red-500 hover:border-red-500/40"
+                      >
+                        <Unplug size={13} />
+                        Desconectar
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
+
+            <form
+              className="mt-4 space-y-3 rounded-2xl border border-[var(--apex-border)] bg-[var(--apex-surface-strong)] p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void connectPlatformAccount();
+              }}
+            >
+              <p className="text-xs font-semibold">
+                Conectar cuenta de {selectedProviderMeta.name}
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <input
+                  value={connectDisplayName}
+                  onChange={(e) => setConnectDisplayName(e.target.value)}
+                  placeholder={`Nombre visible (ej. ${selectedProviderMeta.name} Principal)`}
+                  maxLength={120}
+                  className="apex-input min-h-10 rounded-xl px-3 text-xs"
+                  aria-label="Nombre de la tienda"
+                />
+                {(selectedProvider === "shopify" || selectedProvider === "woocommerce") && (
+                  <input
+                    value={connectStoreUrl}
+                    onChange={(e) => setConnectStoreUrl(e.target.value)}
+                    placeholder={
+                      selectedProvider === "shopify"
+                        ? "https://tu-tienda.myshopify.com"
+                        : "https://tu-tienda.com"
+                    }
+                    inputMode="url"
+                    className="apex-input min-h-10 rounded-xl px-3 text-xs"
+                    aria-label="URL de la tienda"
+                  />
+                )}
+                {selectedProvider === "tiendanube" && (
+                  <input
+                    value={connectStoreId}
+                    onChange={(e) => setConnectStoreId(e.target.value)}
+                    placeholder="ID numérico de tienda (ej. 1234567)"
+                    inputMode="numeric"
+                    className="apex-input min-h-10 rounded-xl px-3 text-xs"
+                    aria-label="ID de tienda Tiendanube"
+                  />
+                )}
+                {selectedProvider !== "woocommerce" ? (
+                  <input
+                    type="password"
+                    value={connectAccessToken}
+                    onChange={(e) => setConnectAccessToken(e.target.value)}
+                    placeholder={
+                      selectedProvider === "mercadolibre"
+                        ? "Access Token OAuth (APP_USR-...)"
+                        : selectedProvider === "shopify"
+                          ? "Admin API Access Token (shpat_...)"
+                          : "Access Token de la app autorizada"
+                    }
+                    className="apex-input min-h-10 rounded-xl px-3 text-xs sm:col-span-2"
+                    aria-label="Token de acceso"
+                  />
+                ) : (
+                  <>
+                    <input
+                      value={connectConsumerKey}
+                      onChange={(e) => setConnectConsumerKey(e.target.value)}
+                      placeholder="Consumer Key (ck_...)"
+                      className="apex-input min-h-10 rounded-xl px-3 text-xs"
+                      aria-label="Consumer Key"
+                    />
+                    <input
+                      type="password"
+                      value={connectConsumerSecret}
+                      onChange={(e) => setConnectConsumerSecret(e.target.value)}
+                      placeholder="Consumer Secret (cs_...)"
+                      className="apex-input min-h-10 rounded-xl px-3 text-xs"
+                      aria-label="Consumer Secret"
+                    />
+                  </>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={connectingPlatform}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[var(--apex-accent)] px-4 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  <ShieldCheck size={14} />
+                  {connectingPlatform ? "Validando credenciales…" : "Validar y conectar"}
+                </button>
+                <button
+                  type="button"
+                  disabled={requestingIntegration || connectingPlatform}
+                  onClick={() => void savePendingPlatformRequest()}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[var(--apex-border)] px-3.5 text-xs font-semibold disabled:opacity-50"
+                >
+                  {requestingIntegration ? "Guardando…" : "Guardar como pendiente de credenciales"}
+                </button>
+              </div>
+              <p className="text-[11px] leading-4 text-[var(--apex-muted)]">
+                {selectedProviderReady
+                  ? "Validación oficial activa: Global Stock verifica las credenciales contra la plataforma y las cifra en el servidor por negocio."
+                  : "Las credenciales se validan directamente contra la API de la plataforma y se guardan cifradas únicamente para este negocio."}
+              </p>
+            </form>
           </div>
         )}
       </section>

@@ -201,7 +201,8 @@
 .gs-warehouse-row {
   border-top: 1px solid rgba(15, 23, 42, 0.065);
   background: rgba(255, 255, 255, 0.56);
-  transition: background .18s ease, box-shadow .18s ease;
+  contain: layout style;
+  transition: background .16s ease, box-shadow .16s ease;
 }
 
 .gs-warehouse-row:nth-child(even) {
@@ -239,6 +240,7 @@
   width: 36px;
   height: 36px;
   border-radius: 11px;
+  overflow: hidden;
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -246,6 +248,24 @@
   letter-spacing: -.02em;
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 8px rgba(15, 23, 42, 0.06);
+}
+
+.gs-warehouse-avatar--photo {
+  background: var(--apex-bg);
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.dark .gs-warehouse-avatar--photo {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+.gs-warehouse-avatar__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .gs-warehouse-avatar--emerald { background: linear-gradient(145deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.1)); color: #047857; }
@@ -327,38 +347,22 @@
   box-shadow: none;
 }
 
-.gs-warehouse-cost {
+.gs-warehouse-money {
   display: inline-block;
-  padding: 4px 9px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: 12.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-warehouse-money--cost {
+  font-weight: 500;
   color: var(--apex-muted);
-  background: rgba(15, 23, 42, 0.038);
-  white-space: nowrap;
 }
 
-.dark .gs-warehouse-cost {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.gs-warehouse-price {
-  display: inline-block;
-  padding: 5px 10px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 740;
-  color: var(--apex-accent);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--apex-accent) 11%, #ffffff), color-mix(in srgb, var(--apex-accent) 5%, #f4f6f9));
-  border: 1px solid color-mix(in srgb, var(--apex-accent) 20%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  white-space: nowrap;
-}
-
-.dark .gs-warehouse-price {
-  color: var(--apex-accent-bright);
-  background: color-mix(in srgb, var(--apex-accent) 16%, rgba(255, 255, 255, 0.03));
-  box-shadow: none;
+.gs-warehouse-money--price {
+  font-weight: 600;
+  color: var(--apex-text);
 }
 
 .gs-warehouse-min {
@@ -462,72 +466,148 @@
   box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--apex-accent) 45%, transparent);
 }
 
-/* Stock Cell Liquid Glass Capsule */
+/* Stock Cell Minimalist Control (Linear / Stripe style) */
 .gs-warehouse .gs-stock-cell {
-  padding: 5px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(236, 240, 246, 0.85) 0%, rgba(228, 233, 241, 0.72) 100%);
-  border: 1px solid rgba(15, 23, 42, 0.075);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  height: 34px;
+  width: 142px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  transition: border-color .16s ease, background-color .16s ease;
+}
+
+.gs-warehouse .gs-stock-cell:focus-within {
+  border-color: var(--apex-accent);
 }
 
 .dark .gs-warehouse .gs-stock-cell {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: none;
-}
-
-.gs-warehouse table .apex-input {
-  min-height: 36px;
-  border-radius: 10px;
-  width: 96px;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(15, 23, 42, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.dark .gs-warehouse table .apex-input {
-  background: rgba(24, 26, 32, 0.9);
+  background: rgba(255, 255, 255, 0.035);
   border-color: rgba(255, 255, 255, 0.12);
 }
 
-.gs-warehouse-row[data-stock-state="out"] .gs-stock-cell .apex-input {
-  border-color: rgba(239, 68, 68, 0.35);
-  color: #c62828;
+.dark .gs-warehouse .gs-stock-cell:focus-within {
+  border-color: var(--apex-accent);
 }
 
-.gs-warehouse-row[data-stock-state="low"] .gs-stock-cell .apex-input {
-  border-color: rgba(245, 158, 11, 0.38);
-  color: #a66300;
-}
-
-.dark .gs-warehouse-row[data-stock-state="out"] .gs-stock-cell .apex-input { color: #f87171; }
-.dark .gs-warehouse-row[data-stock-state="low"] .gs-stock-cell .apex-input { color: #fbbf24; }
-
-.gs-warehouse table button[aria-label="Sumar stock a este producto"] {
-  min-height: 35px;
-  width: 96px;
-  border-radius: 10px;
-  color: var(--apex-accent);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, color-mix(in srgb, var(--apex-accent) 8%, #eef2f6) 100%);
-  border: 1px solid color-mix(in srgb, var(--apex-accent) 24%, rgba(15, 23, 42, 0.08));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
-}
-
-.dark .gs-warehouse table button[aria-label="Sumar stock a este producto"] {
-  color: var(--apex-accent-bright);
-  background: color-mix(in srgb, var(--apex-accent) 16%, rgba(255, 255, 255, 0.04));
-  border-color: color-mix(in srgb, var(--apex-accent) 32%, transparent);
+.gs-warehouse .gs-stock-cell__input {
+  border: 0;
+  border-right: 1px solid rgba(15, 23, 42, 0.09);
+  color: var(--apex-text);
   box-shadow: none;
 }
 
-.gs-warehouse table button[aria-label="Sumar stock a este producto"]:hover {
-  background: var(--apex-accent);
+.dark .gs-warehouse .gs-stock-cell__input {
+  border-right-color: rgba(255, 255, 255, 0.1);
+}
+
+.gs-warehouse-row[data-stock-state="out"] .gs-stock-cell {
+  border-color: rgba(239, 68, 68, 0.34);
+}
+.gs-warehouse-row[data-stock-state="out"] .gs-stock-cell__input {
+  color: #c62828;
+}
+
+.gs-warehouse-row[data-stock-state="low"] .gs-stock-cell {
+  border-color: rgba(245, 158, 11, 0.36);
+}
+.gs-warehouse-row[data-stock-state="low"] .gs-stock-cell__input {
+  color: #a66300;
+}
+
+.dark .gs-warehouse-row[data-stock-state="out"] .gs-stock-cell__input { color: #f87171; }
+.dark .gs-warehouse-row[data-stock-state="low"] .gs-stock-cell__input { color: #fbbf24; }
+
+.gs-warehouse table button[aria-label="Sumar stock a este producto"] {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  color: var(--apex-muted);
+  background: transparent;
+  white-space: nowrap;
+  transition: background-color .16s ease, color .16s ease;
+}
+
+.gs-warehouse table button[aria-label="Sumar stock a este producto"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--apex-accent) 10%, transparent);
+  color: var(--apex-accent);
+}
+
+.dark .gs-warehouse table button[aria-label="Sumar stock a este producto"] {
+  color: var(--apex-muted);
+  background: transparent;
+}
+
+.dark .gs-warehouse table button[aria-label="Sumar stock a este producto"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--apex-accent) 18%, transparent);
+  color: var(--apex-accent-bright);
+}
+
+/* Product Media Card in Detail Drawer */
+.gs-warehouse-media {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--apex-border);
+  background: var(--apex-bg);
+}
+
+.gs-warehouse-media__preview {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--apex-border);
+  background: var(--apex-surface-strong);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--apex-muted);
+}
+
+.gs-warehouse-media__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gs-warehouse-media__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--apex-border);
+  background: var(--apex-surface-strong);
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--apex-text);
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+}
+
+.gs-warehouse-media__btn:hover:not(:disabled) {
   border-color: var(--apex-accent);
-  color: #ffffff;
-  transform: translateY(-1px);
+  color: var(--apex-accent);
+}
+
+.gs-warehouse-media__btn--ai {
+  border-color: color-mix(in srgb, var(--apex-accent) 30%, var(--apex-border));
+  background: color-mix(in srgb, var(--apex-accent) 8%, var(--apex-surface-strong));
+  color: var(--apex-accent);
+}
+
+.dark .gs-warehouse-media__btn--ai {
+  color: var(--apex-accent-bright);
+}
+
+.gs-warehouse-media__btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
 }
 
 .gs-warehouse table .flex.min-w-\[124px\] { min-width: 108px; gap: 6px; }

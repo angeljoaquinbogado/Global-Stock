@@ -3,13 +3,19 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle, ArrowUpDown, Boxes, CalendarClock, Check, ChevronRight,
-  Package, Search, Settings2, ShieldAlert, SlidersHorizontal,
-  Sparkles, X
+  ImagePlus, Package, Search, Settings2, ShieldAlert, SlidersHorizontal,
+  Sparkles, Trash2, Upload, Wand2, X
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { workspaceAccentVars, type WorkspaceAccent } from "@/lib/workspace-accent";
 import { getStockStatus } from "@/lib/analytics";
+import {
+  isSafeProductImageUrl,
+  prepareAndStoreProductImage,
+  validateImageFile
+} from "@/lib/product-image-client";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 import type { Product, ProductInventoryDetails } from "@/lib/types";
 import type { LanguageCode } from "./GlobalPreferences";
 import { ApexSelect } from "./ui/ApexSelect";
@@ -22,6 +28,7 @@ type Filter = "all" | "low" | "out" | "expiring" | "expired";
 type Sort = "name" | "stock" | "expiry" | "updated";
 type Props = {
   language: LanguageCode; businessType: BusinessType; accent: WorkspaceAccent; products: Product[];
+  businessId?: string | null; demoMode?: boolean;
   money: (n: number) => string; readOnly: boolean;
   onUpdateStock: (id: string, value: number) => void;
   onAddStock: (id: string, value: number, operationId: string) => Promise<number>;
@@ -31,6 +38,7 @@ type Props = {
   onUpdateSupplier: (id: string, value: string) => void;
   onUpdateBarcode: (id: string, value: string) => void;
   onUpdateDetails: (id: string, details: ProductInventoryDetails) => void;
+  onUpdateImage?: (id: string, image: string) => void;
 };
 
 const locale: Record<LanguageCode, string> = {
@@ -231,8 +239,8 @@ function NumericEdit({ label, value, onChange, disabled, step="1" }: {
   </label>;
 }
 export function InventoryControlCenter({
-  language,businessType,accent,products,money,readOnly,onUpdateStock,onAddStock,
-  onUpdatePrice,onUpdateCost,onUpdateMinimum,onUpdateSupplier,onUpdateBarcode,onUpdateDetails
+  language,businessType,accent,businessId=null,demoMode=false,products,money,readOnly,onUpdateStock,onAddStock,
+  onUpdatePrice,onUpdateCost,onUpdateMinimum,onUpdateSupplier,onUpdateBarcode,onUpdateDetails,onUpdateImage
 }:Props) {
   const t = texts[language];
   const reduced = useReducedMotion();
@@ -244,6 +252,12 @@ export function InventoryControlCenter({
   const [draft,setDraft] = useState<ProductInventoryDetails>({});
   const [supplierDraft,setSupplierDraft] = useState("");
   const [barcodeDraft,setBarcodeDraft] = useState("");
+  const [imageDraft,setImageDraft] = useState("");
+  const [imageBusy,setImageBusy] = useState<""|"upload"|"ai">("");
+  const [imageMessage,setImageMessage] = useState("");
+  const [imageError,setImageError] = useState("");
+  const [brokenImages,setBrokenImages] = useState<Record<string,string>>({});
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [formError,setFormError] = useState("");
   const [saved,setSaved] = useState(false);
 
@@ -261,6 +275,10 @@ export function InventoryControlCenter({
     setDraft(initialDetails(selected,businessType));
     setSupplierDraft(selected.supplier || "");
     setBarcodeDraft(selected.barcode || "");
+    setImageDraft(selected.image || "");
+    setImageBusy("");
+    setImageMessage("");
+    setImageError("");
     setFormError("");
     setSaved(false);
   },[selected?.id,businessType]);
@@ -294,7 +312,141 @@ export function InventoryControlCenter({
   },[products,query,filter,sort,businessType]);
 
   const changed = selected ? JSON.stringify(draft)!==JSON.stringify(initialDetails(selected,businessType))
-    || supplierDraft!==selected.supplier || barcodeDraft!==selected.barcode : false;
+    || supplierDraft!==selected.supplier || barcodeDraft!==selected.barcode || imageDraft!==(selected.image||"") : false;
+
+  async function handleImageUpload(file: File | null) {
+    if (!file || !selected || readOnly || imageBusy) return;
+    setImageError("");
+    setImageMessage("");
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setImageError(validationError);
+      return;
+    }
+    setImageBusy("upload");
+    try {
+      const { imageUrl, storedInCloud } = await prepareAndStoreProductImage({
+        blob: file,
+        businessId,
+        productId: selected.id,
+        demoMode
+      });
+      setImageDraft(imageUrl);
+      setSaved(false);
+      setImageMessage(
+        storedInCloud
+          ? "Imagen optimizada y subida a Storage. Tocá Guardar ficha para aplicarla."
+          : "Imagen optimizada lista. Tocá Guardar ficha para aplicarla."
+      );
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : "No se pudo procesar la imagen.");
+    } finally {
+      setImageBusy("");
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  }
+
+  async function handleGenerateAiImage() {
+    if (!selected || readOnly || imageBusy) return;
+    setImageError("");
+    setImageMessage("");
+
+    if (demoMode || !businessId) {
+      setImageError("La generación de imágenes con IA requiere una cuenta real verificada.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+    if (!supabase || !session?.access_token || !session.user?.id) {
+      setImageError("Iniciá sesión para generar imágenes con IA.");
+      return;
+    }
+
+    setImageBusy("ai");
+    try {
+      const callEndpoint = async () =>
+        fetch("/api/product-image", {
+          method: "POST",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`
+          },
+          body: JSON.stringify({
+            businessId,
+            name: selected.name,
+            category: selected.category
+          })
+        });
+
+      let response = await callEndpoint();
+      let payload = (await response.json().catch(() => ({}))) as {
+        code?: string;
+        mimeType?: string;
+        base64?: string;
+        retryAfter?: number;
+      };
+
+      if (response.status === 403 && payload.code === "AI_CONSENT_REQUIRED") {
+        const accepted = window.confirm(
+          "Para generar imágenes con IA, Global Stock envía el nombre y categoría del producto al proveedor de IA. ¿Querés habilitar esta función para este negocio?"
+        );
+        if (!accepted) {
+          setImageError("Generación cancelada: falta habilitar el permiso de IA.");
+          return;
+        }
+        const { error: consentError } = await supabase
+          .from("global_stock_ai_data_consents")
+          .upsert(
+            {
+              user_id: session.user.id,
+              business_id: businessId,
+              approved: true,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: "user_id,business_id" }
+          );
+        if (consentError) {
+          setImageError("No pudimos registrar el permiso de IA.");
+          return;
+        }
+        response = await callEndpoint();
+        payload = (await response.json().catch(() => ({}))) as typeof payload;
+      }
+
+      if (!response.ok || !payload.base64 || !payload.mimeType) {
+        const messageByCode: Record<string, string> = {
+          AI_NOT_CONNECTED: "El servicio de IA no está configurado en el servidor.",
+          AI_RATE_LIMIT: `Alcanzaste el límite de generación por ahora. Probá en ${payload.retryAfter ?? 60} segundos.`,
+          AI_PROVIDER_RATE_LIMIT: "El proveedor de IA superó su cuota temporal. Intentá en unos minutos.",
+          AI_PROVIDER_TIMEOUT: "La generación tardó demasiado. Volvé a intentar."
+        };
+        setImageError(messageByCode[payload.code ?? ""] || "No se pudo generar la imagen con IA.");
+        return;
+      }
+
+      const rawBlob = await fetch(`data:${payload.mimeType};base64,${payload.base64}`).then((r) => r.blob());
+      const { imageUrl, storedInCloud } = await prepareAndStoreProductImage({
+        blob: rawBlob,
+        businessId,
+        productId: selected.id,
+        demoMode: false
+      });
+
+      setImageDraft(imageUrl);
+      setSaved(false);
+      setImageMessage(
+        storedInCloud
+          ? "Imagen generada con IA y subida a Storage. Tocá Guardar ficha."
+          : "Imagen generada con IA y optimizada. Tocá Guardar ficha."
+      );
+    } catch {
+      setImageError("Error de conexión al generar la imagen.");
+    } finally {
+      setImageBusy("");
+    }
+  }
 
   function applyProfile(profile: Profile) {
     setDraft(current=>({...current,...profileSettings(profile),profile}));
@@ -325,6 +477,9 @@ export function InventoryControlCenter({
     }
     if (barcode!==selected.barcode) onUpdateBarcode(selected.id,barcode);
     if (supplierDraft!==selected.supplier) onUpdateSupplier(selected.id,supplierDraft);
+    if (imageDraft !== (selected.image || "") && onUpdateImage) {
+      onUpdateImage(selected.id, imageDraft);
+    }
     const normalized: ProductInventoryDetails = {
       ...draft,
       sku:draft.sku?.trim()||"",
@@ -338,6 +493,7 @@ export function InventoryControlCenter({
     };
     onUpdateDetails(selected.id,normalized);
     setDraft(normalized);
+    setImageMessage("");
     setSaved(true);
   }
   const toggles: Array<{key:keyof ProductInventoryDetails;title:string}> = [
@@ -405,7 +561,7 @@ export function InventoryControlCenter({
         <table className="w-full min-w-[1080px] border-collapse text-left">
           <thead><tr>
             <th>{t.product}</th><th>{t.category}</th><th>{t.supplier}</th>
-            <th>{t.cost}</th><th>{t.price}</th><th>{t.stock}</th>
+            <th className="text-right">{t.cost}</th><th className="text-right">{t.price}</th><th>{t.stock}</th>
             <th>{t.min}</th><th>{t.status}</th><th className="text-right">{t.actions}</th>
           </tr></thead>
           <tbody>
@@ -416,10 +572,27 @@ export function InventoryControlCenter({
               const soonFlag=product.stock>0 && days!==null && days>=0 && days<=30;
               const tone = categoryTone(product.category);
               const initials = product.name.trim().slice(0, 2).toUpperCase() || "PR";
+              const safeImage = isSafeProductImageUrl(product.image) && brokenImages[product.id] !== product.image
+                ? product.image
+                : null;
               return <tr key={product.id} data-stock-state={stockStatus} className="gs-warehouse-row">
                 <td>
                   <button type="button" className="gs-warehouse-product group max-w-[260px] text-left" onClick={()=>setSelectedId(product.id)}>
-                    <span className={"gs-warehouse-avatar gs-warehouse-avatar--" + tone} aria-hidden="true">{initials}</span>
+                    <span
+                      className={"gs-warehouse-avatar " + (safeImage ? "gs-warehouse-avatar--photo" : "gs-warehouse-avatar--" + tone)}
+                      aria-hidden="true"
+                    >
+                      {safeImage ? (
+                        <img
+                          src={safeImage}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="gs-warehouse-avatar__img"
+                          onError={() => setBrokenImages((curr) => ({ ...curr, [product.id]: safeImage }))}
+                        />
+                      ) : initials}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-semibold group-hover:text-[var(--apex-accent)]">{product.name}</span>
                       <span className="gs-warehouse-sku mt-1 inline-block max-w-full truncate">{product.inventoryDetails?.sku || product.barcode || t.empty}</span>
@@ -436,11 +609,11 @@ export function InventoryControlCenter({
                     ? <span className="gs-warehouse-supplier">{product.supplier}</span>
                     : <span className="text-[12px] text-[var(--apex-muted)]">{t.empty}</span>}
                 </td>
-                <td>
-                  <span className="gs-warehouse-cost tabular-nums">{product.costKnown===false ? t.empty : money(product.cost)}</span>
+                <td className="text-right">
+                  <span className="gs-warehouse-money gs-warehouse-money--cost tabular-nums">{product.costKnown===false ? t.empty : money(product.cost)}</span>
                 </td>
-                <td>
-                  <span className="gs-warehouse-price tabular-nums">{money(product.price)}</span>
+                <td className="text-right">
+                  <span className="gs-warehouse-money gs-warehouse-money--price font-semibold tabular-nums">{money(product.price)}</span>
                 </td>
                 <td>
                   {readOnly ? <b className="text-sm tabular-nums">{number.format(product.stock)}</b>
@@ -494,6 +667,74 @@ export function InventoryControlCenter({
             <button type="button" onClick={()=>setSelectedId(null)} className="gs-warehouse-close" aria-label={t.cancel}><X size={19}/></button>
           </div>
           <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-7">
+            <section>
+              <h4 className="gs-warehouse-heading"><ImagePlus size={16}/>Imagen del producto</h4>
+              <div className="gs-warehouse-media">
+                <div className="gs-warehouse-media__preview">
+                  {isSafeProductImageUrl(imageDraft) ? (
+                    <img
+                      src={imageDraft}
+                      alt={selected.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{selected.name.trim().slice(0, 2).toUpperCase() || "PR"}</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <p className="text-[11px] leading-relaxed text-[var(--apex-muted)]">
+                    Subí una foto propia (JPG, PNG, WebP o AVIF) o generá una imagen de catálogo con IA.
+                  </p>
+                  {!readOnly && (
+                    <div className="gs-warehouse-media__actions">
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/avif"
+                        className="hidden"
+                        onChange={(event) => void handleImageUpload(event.target.files?.[0] ?? null)}
+                      />
+                      <button
+                        type="button"
+                        disabled={Boolean(imageBusy)}
+                        onClick={() => imageInputRef.current?.click()}
+                        className="gs-warehouse-media__btn"
+                      >
+                        <Upload size={14} />
+                        {imageBusy === "upload" ? "Optimizando…" : imageDraft ? "Reemplazar" : "Subir imagen"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(imageBusy)}
+                        onClick={() => void handleGenerateAiImage()}
+                        className="gs-warehouse-media__btn gs-warehouse-media__btn--ai"
+                      >
+                        <Wand2 size={14} />
+                        {imageBusy === "ai" ? "Generando…" : "Generar con IA"}
+                      </button>
+                      {imageDraft && (
+                        <button
+                          type="button"
+                          disabled={Boolean(imageBusy)}
+                          onClick={() => {
+                            setImageDraft("");
+                            setImageMessage("");
+                            setImageError("");
+                            setSaved(false);
+                          }}
+                          className="gs-warehouse-media__btn text-red-500"
+                        >
+                          <Trash2 size={14} />
+                          Quitar
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {imageMessage && <p className="text-[11px] font-medium text-emerald-600">{imageMessage}</p>}
+                  {imageError && <p role="alert" className="text-[11px] font-medium text-red-500">{imageError}</p>}
+                </div>
+              </div>
+            </section>
             <p className="text-xs leading-relaxed text-[var(--apex-muted)]">{t.intro}</p>
             <label className="gs-warehouse-field">
               <span>{t.profile}</span>

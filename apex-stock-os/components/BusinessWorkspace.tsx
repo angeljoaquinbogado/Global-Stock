@@ -3587,6 +3587,21 @@ export function BusinessWorkspace({
     ));
   }
 
+  function updateProductImage(id: string, image: string) {
+    const clean = image.trim();
+    setProducts((current) =>
+      current.map((product) =>
+        product.id === id
+          ? {
+              ...product,
+              image: clean,
+              images: clean ? [clean] : []
+            }
+          : product
+      )
+    );
+  }
+
   function updateSupplier(id: string, supplier: string) {
     const product = products.find((item) => item.id === id);
 
@@ -4161,7 +4176,7 @@ export function BusinessWorkspace({
                   onCatalogSync={importConnectedCatalog}
                 />
                 {!demoMode && cloudBusinessId ?
-                  <OnlineConnectionRequests businessId={cloudBusinessId} /> : null}
+                  <OnlineConnectionRequests businessId={cloudBusinessId} onCatalogSync={importConnectedCatalog} /> : null}
               </div>
             )}
 
@@ -4179,10 +4194,12 @@ export function BusinessWorkspace({
                 updateSupplier={updateSupplier}
                 updateBarcode={updateBarcode}
                 updateInventoryDetails={updateInventoryDetails}
+                updateProductImage={updateProductImage}
                 businessType={businessType}
                 accent={workspaceAccent}
                 integrateScannedProduct={integrateScannedProduct}
                 businessId={cloudBusinessId}
+                demoMode={demoMode}
                 readOnly={inventoryReadOnly}
               />
             )}
@@ -5715,10 +5732,12 @@ function InventoryModule({
   updateSupplier,
   updateBarcode,
   updateInventoryDetails,
+  updateProductImage,
   businessType,
   accent,
   integrateScannedProduct,
   businessId,
+  demoMode,
   readOnly
 }: {
   labels: (typeof copy)[LanguageCode];
@@ -5733,10 +5752,12 @@ function InventoryModule({
   updateSupplier: (id: string, supplier: string) => void;
   updateBarcode: (id: string, barcode: string) => void;
   updateInventoryDetails: (id: string, details: ProductInventoryDetails) => void;
+  updateProductImage: (id: string, image: string) => void;
   businessType: BusinessType;
   accent: WorkspaceAccent;
   integrateScannedProduct: (product: Product) => void;
   businessId: string | null;
+  demoMode: boolean;
   readOnly: boolean;
 }) {
   return (
@@ -5746,6 +5767,8 @@ function InventoryModule({
         language={language}
         businessType={businessType}
         accent={accent}
+        businessId={businessId}
+        demoMode={demoMode}
         products={products}
         money={money}
         readOnly={readOnly}
@@ -5757,6 +5780,7 @@ function InventoryModule({
         onUpdateSupplier={updateSupplier}
         onUpdateBarcode={updateBarcode}
         onUpdateDetails={updateInventoryDetails}
+        onUpdateImage={updateProductImage}
       />
       {!readOnly && (
         <details className="apex-card group overflow-hidden p-4 sm:p-5">

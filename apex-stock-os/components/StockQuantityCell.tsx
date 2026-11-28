@@ -166,7 +166,7 @@ export function StockQuantityCell({ productId, stock, onSetStock, onAddStock }: 
   }
 
   return (
-    <div className="gs-stock-cell flex w-[106px] flex-col gap-1.5">
+    <div className="gs-stock-cell inline-flex h-[34px] w-[142px] items-center overflow-hidden rounded-[10px]">
       <input
         type="number"
         inputMode="decimal"
@@ -181,7 +181,7 @@ export function StockQuantityCell({ productId, stock, onSetStock, onAddStock }: 
           if (event.key === "Enter") event.currentTarget.blur();
           if (event.key === "Escape") { setDraft(String(stock)); event.currentTarget.blur(); }
         }}
-        className="apex-input h-[38px] w-full rounded-[10px] px-3 text-xs tabular-nums"
+        className="gs-stock-cell__input h-full w-[60px] min-w-0 bg-transparent px-2 text-center text-[12px] font-semibold tabular-nums outline-none disabled:opacity-40"
       />
       <button
         ref={triggerRef}
@@ -191,14 +191,14 @@ export function StockQuantityCell({ productId, stock, onSetStock, onAddStock }: 
         aria-haspopup="dialog"
         aria-controls={open ? panelId : undefined}
         aria-expanded={open}
-        className="flex h-[38px] w-full items-center justify-center gap-1.5 rounded-[10px] border border-[var(--apex-border)] px-2 text-[11px] font-semibold transition-colors hover:border-[var(--apex-accent)] hover:bg-[var(--apex-accent-soft)] disabled:opacity-40"
+        className="gs-stock-cell__add inline-flex h-full flex-1 items-center justify-center gap-1 px-2 text-[11px] font-semibold transition-colors disabled:opacity-40"
         onClick={() => {
           setOpen(value => !value);
           setError("");
           setPanelStyle({ visibility: "hidden" });
         }}
       >
-        <PackagePlus size={14} aria-hidden="true" />
+        <PackagePlus size={13} aria-hidden="true" />
         <span>+ Stock</span>
       </button>
 
