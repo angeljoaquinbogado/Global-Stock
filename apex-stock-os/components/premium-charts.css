@@ -5,9 +5,9 @@
 .gs-an-premium .gs-exec-header h2{margin-top:10px}
 .gs-an-premium .gs-exec-period{flex-shrink:0}
 .gs-an-premium .gs-an-metrics{margin-bottom:16px}
-.gs-an-premium .gs-an-kpi{min-height:146px}
+.gs-an-premium .gs-an-kpi{min-height:114px}
 .gs-an-premium .gs-an-kpi .gs-exec-figure{font-size:clamp(18px,2.2vw,29px)}
-.gs-an-premium .gs-an-finance{margin-bottom:16px;padding:24px 25px}
+.gs-an-premium .gs-an-finance{margin-bottom:16px;padding:18px 20px}
 .gs-an-premium .gs-an-title{font-size:clamp(16px,1.65vw,21px);font-weight:760;letter-spacing:-.04em;margin-top:7px}
 .gs-an-premium .gs-an-small-stats{display:grid;grid-template-columns:repeat(4,minmax(95px,1fr));gap:9px;max-width:555px}
 .gs-an-premium .gs-an-small-stat{background:var(--home-bg);border:1px solid var(--home-border);border-radius:13px;padding:11px 12px;min-width:0;transition:border-color .2s ease,transform .2s var(--an-transition)}
@@ -27,12 +27,12 @@
 .gs-an-premium .gs-an-split-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
 .gs-an-premium .gs-an-bottom-grid{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr);gap:16px}
 .gs-an-premium .gs-an-plot{overflow:hidden}
-.gs-an-premium .gs-an-plot__chart{height:325px;margin-top:15px}
+.gs-an-premium .gs-an-plot__chart{height:310px;margin-top:12px}
 .gs-an-premium .gs-an-health{overflow:hidden}
 .gs-an-premium .gs-an-health .gs-an-donut{width:100%;max-width:400px;margin:0 auto}
 .gs-an-premium .gs-an-health .recharts-surface{overflow:visible}
 .gs-an-premium .gs-an-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
-.gs-an-premium .gs-an-values .gs-an-value{padding:19px 20px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between}
+.gs-an-premium .gs-an-values .gs-an-value{padding:15px 17px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
 .gs-an-premium .gs-an-value__figure{font-size:clamp(16px,1.75vw,24px);font-weight:760;letter-spacing:-.045em;line-height:1.15;color:inherit;overflow-wrap:anywhere}
 .gs-an-premium .gs-an-value .gs-exec-kpi__icon{margin-bottom:6px}
 .gs-an-premium .gs-an-health .grid.grid-cols-3>div{background:var(--home-bg);border-color:var(--home-border);border-radius:13px}

@@ -2,15 +2,26 @@
    Scoped to .gs-app-shell: the brand's public site, auth, error/success
    indicators and semantic transaction statuses keep their own colors. */
 .gs-app-shell {
-  --apex-accent:#8F0000;
-  --apex-accent-bright:#CD2430;
-  --apex-accent-soft:#F8EAEA;
-  --apex-accent-glow:rgba(143,0,0,.22);
-  /* Existing shared form, focus and primary-button tokens now follow the
-     selected workspace accent as well. Error/danger tokens stay unchanged. */
-  --apex-crimson:var(--apex-accent);
-  --apex-crimson-hover:color-mix(in srgb,var(--apex-accent) 82%,black);
+  --apex-accent: #881337;
+  --apex-accent-bright: #E11D48;
+  --apex-accent-soft: #F9E6EC;
+  --apex-accent-glow: rgba(136, 19, 55, .22);
+  --apex-crimson: var(--apex-accent);
+  --apex-crimson-hover: color-mix(in srgb, var(--apex-accent) 84%, black);
 }
+html:not(.dark) .gs-app-shell {
+  --apex-bg: var(--gs-palette-bg, #F6F4EC);
+  --apex-text: var(--gs-palette-text, #261414);
+  --apex-muted: var(--gs-palette-muted, #614747);
+  --apex-surface: rgba(255, 253, 248, 0.88);
+  --apex-surface-strong: var(--gs-palette-card, #FFFDF8);
+  --apex-border: var(--gs-palette-border, #E4DCD0);
+  background-color: var(--apex-bg);
+  color: var(--apex-text);
+}
+.gs-exec-palette__emerald { background: #166534 !important; }
+.gs-exec-palette__blue { background: #1E3A5F !important; }
+.gs-exec-palette__red { background: #881337 !important; }
 /* Explicit legacy Tailwind utility mapping instead of rewriting every
    module's auth, financial-error and destructive states. New UI should
    use --apex-accent tokens directly. */
