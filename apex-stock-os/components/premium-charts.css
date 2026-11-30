@@ -15,6 +15,27 @@
   color: var(--home-muted) !important;
 }
 .gs-an-premium .gs-exec-overline { font-size: 10px; font-weight: 650; letter-spacing: .13em; }
+.gs-an-premium .font-extrabold { font-weight: 640 !important; }
+.gs-an-premium .font-bold { font-weight: 590 !important; }
+.gs-an-premium .font-semibold { font-weight: 540 !important; }
+.gs-an-premium .gs-an-bento-hero,
+.gs-an-premium .gs-an-bento-card,
+.gs-an-premium .gs-an-bento-wide { border-radius: 22px; }
+.gs-an-premium .gs-an-bento-hero > div:first-child p:first-child,
+.gs-an-premium .gs-an-bento-card > div:first-child > p,
+.gs-an-premium .gs-an-bento-wide > div p:first-child {
+  font-size: 12px;
+  font-weight: 560;
+  letter-spacing: -.005em;
+}
+.gs-an-premium .gs-an-bento-hero > div:first-child p:nth-child(2),
+.gs-an-premium .gs-an-bento-card > div:last-child > p:first-child,
+.gs-an-premium .gs-an-bento-wide > div p:nth-child(2) {
+  font-weight: 630 !important;
+  letter-spacing: -.04em;
+}
+.gs-an-premium .gs-an-health .text-3xl { font-weight: 640 !important; }
+.gs-an-premium .gs-an-health .text-xl { font-weight: 620 !important; }
 
 .gs-an-premium .gs-an-header {
   align-items: center;
@@ -165,7 +186,6 @@
 
 /* Contenedor principal del gráfico sin líneas verticales rotas */
 .gs-an-chart-dashboard {
-  border: 1px solid var(--home-border);
   border: 1px solid color-mix(in srgb, var(--home-border) 82%, transparent);
   border-radius: 24px;
   background: var(--home-card);
