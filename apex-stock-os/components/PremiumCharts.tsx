@@ -15,7 +15,8 @@ import {
   CircleDollarSign,
   PackageCheck,
   PackageX,
-  TrendingUp
+  TrendingUp,
+  Layers
 } from "lucide-react";
 import {
   Bar,
@@ -32,10 +33,7 @@ import {
   PieChart
 } from "recharts";
 
-import {
-  formatMoney,
-  getStockStatus
-} from "@/lib/analytics";
+import { getStockStatus } from "@/lib/analytics";
 import type { Product } from "@/lib/types";
 import type { LanguageCode } from "./GlobalPreferences";
 
@@ -233,7 +231,7 @@ const copy: Record<
   }
 };
 
-function shortLabel(name: string, maxLen = 18) {
+function shortLabel(name: string, maxLen = 20) {
   const clean = name.trim();
   if (clean.length <= maxLen) return clean;
   return clean.slice(0, maxLen - 1).trimEnd() + "…";
@@ -243,7 +241,6 @@ export function PremiumCharts({
   language,
   products,
   data,
-  currency,
   locale,
   money,
   dark,
@@ -257,12 +254,12 @@ export function PremiumCharts({
   const stockData = products
     .map((product) => ({
       fullName: product.name,
-      name: shortLabel(product.name, 14),
+      name: shortLabel(product.name, 16),
       stock: product.stock,
       min: product.minStock
     }))
     .sort((a, b) => b.stock - a.stock)
-    .slice(0, 10);
+    .slice(0, 8);
 
   const costedProducts = products.filter(
     (product) => product.costKnown !== false
@@ -271,14 +268,14 @@ export function PremiumCharts({
   const marginData = costedProducts
     .map((product) => ({
       fullName: product.name,
-      name: shortLabel(product.name, 20),
+      name: shortLabel(product.name, 22),
       margin:
         product.price > 0
           ? ((product.price - product.cost) / product.price) * 100
           : 0
     }))
     .sort((a, b) => b.margin - a.margin)
-    .slice(0, 10);
+    .slice(0, 8);
 
   const normal = products.filter(
     (product) => getStockStatus(product) === "normal"
@@ -303,6 +300,9 @@ export function PremiumCharts({
     0
   );
   const potentialGross = costedRetailValue - inventoryCost;
+  const potentialMarginPct = costedRetailValue > 0 ? (potentialGross / costedRetailValue) * 100 : 0;
+  const costRatioPct = retailValue > 0 ? Math.min(100, Math.max(8, (inventoryCost / retailValue) * 100)) : 50;
+
   const totalUnits = products.reduce(
     (sum, product) => sum + product.stock,
     0
@@ -338,7 +338,6 @@ export function PremiumCharts({
   const pct = (n: number) => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}).format(n) + "%";
 
   const latestPoint = data.at(-1) ?? null;
-  const previousPoint = data.at(-2) ?? null;
   const focused = data[focusIndex ?? -1] ?? latestPoint;
   const focusedIndex = focusIndex !== null && data[focusIndex] ? focusIndex : Math.max(0, data.length - 1);
   const focusMargin = focused && focused.revenue > 0 ? focused.profit / focused.revenue * 100 : null;
@@ -373,26 +372,26 @@ export function PremiumCharts({
     <section className="gs-exec-dashboard gs-an-premium" data-testid="premium-charts" data-theme={dark ? "dark" : "light"} data-accent={accent}>
       <motion.header className="gs-exec-header gs-an-header !mb-4" initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : .45, ease: [.22, 1, .36, 1] }}>
         <div className="gs-exec-header__copy">
-          <p className="gs-exec-overline">
-            <Sparkles size={13} aria-hidden="true" />
+          <p className="gs-exec-overline !text-xs">
+            <Sparkles size={14} aria-hidden="true" />
             {t.eyebrow}
           </p>
-          <p className="!mt-1 !text-sm !font-medium !text-[var(--home-text)]">{t.subtitle}</p>
+          <p className="!mt-1 !text-sm !font-semibold !text-[var(--home-text)]">{t.subtitle}</p>
         </div>
-        <span className="gs-exec-period"><BarChart3 size={14} />{t.availablePeriod} ({data.length} d)</span>
+        <span className="gs-exec-period"><BarChart3 size={15} />{t.availablePeriod} ({data.length} d)</span>
       </motion.header>
 
       <div className="gs-exec-metrics gs-an-metrics">
         <Metric
-          icon={<CircleDollarSign size={17} />}
+          icon={<CircleDollarSign size={18} />}
           label={language === "es" ? "Ingreso diario promedio" : language === "pt" ? "Receita média diária" : "Average daily revenue"}
-          hint={language === "es" ? `Calculado sobre ${activeDays} días activos` : `${activeDays} active days`}
+          hint={language === "es" ? `Promedio sobre ${activeDays} días activos` : `${activeDays} active days`}
           amount={dailyAverage}
           format={money}
           positive
         />
         <Metric
-          icon={<TrendingUp size={17} />}
+          icon={<TrendingUp size={18} />}
           label={language === "es" ? "Margen del período" : language === "pt" ? "Margem do período" : "Period margin"}
           hint={language === "es" ? "Ganancia bruta sobre facturación" : "Gross profit over revenue"}
           amount={periodMargin}
@@ -400,14 +399,14 @@ export function PremiumCharts({
           positive={periodMargin >= 0}
         />
         <Metric
-          icon={<Boxes size={17} />}
+          icon={<Boxes size={18} />}
           label={t.inventoryValue}
           hint={language === "es" ? `${totalUnits} unidades valorizadas` : `${totalUnits} valued units`}
           amount={inventoryCost}
           format={money}
         />
         <Metric
-          icon={<PackageX size={17} />}
+          icon={<PackageX size={18} />}
           label={language === "es" ? "Productos por reponer" : language === "pt" ? "Produtos a repor" : "Products to restock"}
           hint={language === "es" ? `${out} agotados · ${low} stock bajo` : `${out} out · ${low} low`}
           amount={countReorder}
@@ -419,7 +418,7 @@ export function PremiumCharts({
       <motion.section className="gs-exec-panel gs-an-finance" initial={reduced ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : .48, delay: reduced ? 0 : .12, ease: [.22, 1, .36, 1] }}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="gs-exec-overline">
+            <p className="gs-exec-overline !text-xs">
               {t.availablePeriod}
             </p>
             <h3 className="gs-an-title">
@@ -435,27 +434,6 @@ export function PremiumCharts({
             />
             <SmallStat label={t.units} value={products.length ? String(totalUnits) : "—"} />
           </div>
-        </div>
-
-        <div className="gs-an-series-stats">
-          <SeriesStat
-            label={t.revenue}
-            value={latestPoint ? formatMoney(latestPoint.revenue, currency, locale) : "—"}
-            change={periodDelta(latestPoint?.revenue, previousPoint?.revenue)}
-            markerClass="gs-an-marker--accent"
-          />
-          <SeriesStat
-            label={t.cost}
-            value={latestPoint ? formatMoney(latestPoint.cost, currency, locale) : "—"}
-            change={periodDelta(latestPoint?.cost, previousPoint?.cost)}
-            markerClass="gs-an-marker--muted"
-          />
-          <SeriesStat
-            label={t.profit}
-            value={latestPoint ? formatMoney(latestPoint.profit, currency, locale) : "—"}
-            change={periodDelta(latestPoint?.profit, previousPoint?.profit)}
-            markerClass="gs-an-marker--text"
-          />
         </div>
 
         <div className="gs-an-legend" role="group" aria-label={language === "es" ? "Mostrar u ocultar series del gráfico" : "Show or hide chart series"}>
@@ -482,14 +460,14 @@ export function PremiumCharts({
             <div className="gs-an-chart-toolbar">
               <div className="gs-an-chart-toolbar__copy">
                 <strong>{language === "es" ? "Comparación diaria" : language === "pt" ? "Comparação diária" : language === "fr" ? "Comparaison quotidienne" : language === "de" ? "Tagesvergleich" : "Daily comparison"}</strong>
-                <span>{language === "es" ? "Columnas de ingresos y costos con línea de ganancia neta." : language === "pt" ? "Colunas de receitas e custos com linha de lucro líquido." : language === "fr" ? "Colonnes de revenus et coûts avec courbe de bénéfice." : language === "de" ? "Einnahmen- und Kostensäulen mit Gewinnlinie." : "Revenue and cost columns with a profit line."}</span>
+                <span>{language === "es" ? "Pasá el cursor o tocá una barra para inspeccionar el detalle del día." : language === "pt" ? "Passe o cursor ou toque uma barra para inspecionar o dia." : language === "fr" ? "Survolez ou touchez une barre pour voir le détail du jour." : language === "de" ? "Bewege den Mauszeiger über einen Balken für Tagesdetails." : "Hover or tap a bar to inspect daily performance."}</span>
               </div>
             </div>
             <div className="gs-an-chart-spotlight">
               <div className="gs-an-chart-spotlight__hero">
                 <span>{focused?.label ?? "—"} · {t.revenue}</span>
                 <strong>{focused ? money(focused.revenue) : "—"}</strong>
-                {focusChange !== null && <em className={focusChange >= 0 ? "is-positive" : "is-negative"}>{focusChange >= 0 ? "+" : ""}{focusChange.toFixed(1)}% {language === "es" ? "vs. período anterior" : "vs previous point"}</em>}
+                {focusChange !== null && <em className={focusChange >= 0 ? "is-positive" : "is-negative"}>{focusChange >= 0 ? "+" : ""}{focusChange.toFixed(1)}% {language === "es" ? "vs. día anterior" : "vs previous day"}</em>}
               </div>
               <div><span>{t.cost}</span><strong>{focused ? money(focused.cost) : "—"}</strong></div>
               <div><span>{t.profit}</span><strong>{focused ? money(focused.profit) : "—"}</strong></div>
@@ -499,8 +477,8 @@ export function PremiumCharts({
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={data}
-                  barGap={5}
-                  barCategoryGap="28%"
+                  barGap={6}
+                  barCategoryGap="26%"
                   onMouseMove={(state: {activeTooltipIndex?: number | string}) => { const i = Number(state?.activeTooltipIndex); if (Number.isInteger(i) && i >= 0 && i < data.length) setFocusIndex(i); }}
                   onClick={(state: {activeTooltipIndex?: number | string}) => { const i = Number(state?.activeTooltipIndex); if (Number.isInteger(i) && i >= 0 && i < data.length) setFocusIndex(i); }}
                   margin={{ left: 6, right: 12, top: 16, bottom: 8 }}
@@ -514,17 +492,19 @@ export function PremiumCharts({
                     dataKey="label"
                     axisLine={false}
                     tickLine={false}
-                    stroke="var(--home-muted)"
-                    fontSize={11}
+                    stroke="var(--home-text)"
+                    fontSize={12}
+                    fontWeight={600}
                     tickMargin={14}
                   />
                   <YAxis
                     axisLine={false}
                     tickLine={false}
                     stroke="var(--home-muted)"
-                    fontSize={10}
-                    width={58}
-                    tickMargin={9}
+                    fontSize={11.5}
+                    fontWeight={600}
+                    width={62}
+                    tickMargin={10}
                     tickCount={5}
                     tickFormatter={(value) =>
                       new Intl.NumberFormat(locale, {
@@ -536,9 +516,7 @@ export function PremiumCharts({
                   <Tooltip
                     animationDuration={130}
                     cursor={{
-                      stroke: "var(--home-border)",
-                      strokeOpacity: 0.8,
-                      strokeWidth: 1
+                      fill: "rgba(0, 0, 0, 0.035)"
                     }}
                     content={({active,label})=>{
                       const point=active ? data.find(row=>row.label===label) : null;
@@ -557,9 +535,9 @@ export function PremiumCharts({
                     <Bar
                       dataKey="revenue"
                       name={t.revenue}
-                      fill="var(--home-accent)"
-                      maxBarSize={31}
-                      radius={[4,4,0,0]}
+                      fill="var(--gs-chart-revenue)"
+                      maxBarSize={32}
+                      radius={[6,6,0,0]}
                       isAnimationActive={!reduced}
                       animationDuration={720}
                     />
@@ -569,24 +547,24 @@ export function PremiumCharts({
                       dataKey="cost"
                       name={t.cost}
                       fill="var(--gs-chart-cost)"
-                      maxBarSize={31}
-                      radius={[4,4,0,0]}
+                      maxBarSize={32}
+                      radius={[6,6,0,0]}
                       isAnimationActive={!reduced}
                       animationDuration={790}
                     />
                   )}
                   {visibleSeries.profit && (
                     <Line
-                      type="linear"
+                      type="monotone"
                       dataKey="profit"
                       name={t.profit}
                       stroke="var(--gs-chart-profit)"
-                      strokeWidth={2.8}
+                      strokeWidth={3}
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      dot={false}
+                      dot={{ r: 3.5, fill: "var(--gs-chart-profit)", strokeWidth: 0 }}
                       activeDot={{
-                        r:5.5,
+                        r:6,
                         stroke:"var(--home-card)",
                         strokeWidth:2.5,
                         fill:"var(--gs-chart-profit)"
@@ -609,29 +587,31 @@ export function PremiumCharts({
       <div className="gs-an-split-grid">
         <ChartPanel title={t.stockByProduct}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={stockData} margin={{ top: 12, bottom: 26, left: 4, right: 8 }}>
+            <BarChart data={stockData} margin={{ top: 12, bottom: 28, left: 4, right: 10 }}>
               <CartesianGrid
                 stroke="var(--home-border)"
-                strokeDasharray="2 8"
+                strokeDasharray="3 6"
                 vertical={false}
               />
               <XAxis
                 dataKey="name"
                 interval={0}
-                angle={-22}
+                angle={-18}
                 textAnchor="end"
-                height={46}
+                height={52}
                 axisLine={false}
                 tickLine={false}
                 stroke="var(--home-text)"
-                fontSize={10}
+                fontSize={11.5}
+                fontWeight={600}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
                 stroke="var(--home-muted)"
-                fontSize={10}
-                width={32}
+                fontSize={11.5}
+                fontWeight={600}
+                width={36}
               />
               <Tooltip
                 cursor={{ fill: "rgba(0,0,0,0.04)" }}
@@ -639,12 +619,12 @@ export function PremiumCharts({
                   const item = active && payload?.[0]?.payload as { fullName: string; stock: number; min: number } | undefined;
                   if (!item) return null;
                   return (
-                    <div className="rounded-xl border border-white/15 bg-[#18181b]/95 px-3.5 py-2.5 text-xs text-white shadow-xl backdrop-blur-md">
-                      <p className="font-bold text-white">{item.fullName}</p>
-                      <p className="mt-1 text-emerald-300">
+                    <div className="rounded-xl border border-white/15 bg-[#111827]/95 px-4 py-3 text-xs text-white shadow-xl backdrop-blur-md">
+                      <p className="text-sm font-bold text-white">{item.fullName}</p>
+                      <p className="mt-1.5 text-emerald-300">
                         {t.available}: <strong>{item.stock} {t.units}</strong>
                       </p>
-                      <p className="text-zinc-300">
+                      <p className="mt-0.5 text-zinc-300">
                         {t.minStock}: <strong>{item.min} {t.units}</strong>
                       </p>
                     </div>
@@ -663,7 +643,7 @@ export function PremiumCharts({
                 dataKey="min"
                 name={t.minStock}
                 fill="var(--gs-chart-cost)"
-                fillOpacity={0.65}
+                fillOpacity={0.7}
                 radius={[8, 8, 2, 2]}
                 isAnimationActive={!reduced}
                 animationDuration={850}
@@ -674,10 +654,10 @@ export function PremiumCharts({
 
         <ChartPanel title={t.marginByProduct}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={marginData} layout="vertical" margin={{ left: 6, right: 16, top: 8, bottom: 8 }}>
+            <BarChart data={marginData} layout="vertical" margin={{ left: 8, right: 18, top: 8, bottom: 8 }}>
               <CartesianGrid
                 stroke="var(--home-border)"
-                strokeDasharray="2 8"
+                strokeDasharray="3 6"
                 horizontal={false}
               />
               <XAxis
@@ -685,7 +665,8 @@ export function PremiumCharts({
                 axisLine={false}
                 tickLine={false}
                 stroke="var(--home-muted)"
-                fontSize={10}
+                fontSize={11.5}
+                fontWeight={600}
                 tickFormatter={(v) => `${Math.round(Number(v))}%`}
               />
               <YAxis
@@ -694,9 +675,10 @@ export function PremiumCharts({
                 interval={0}
                 axisLine={false}
                 tickLine={false}
-                width={126}
+                width={142}
                 stroke="var(--home-text)"
-                fontSize={10.5}
+                fontSize={12}
+                fontWeight={600}
               />
               <Tooltip
                 cursor={{ fill: "rgba(0,0,0,0.04)" }}
@@ -704,9 +686,9 @@ export function PremiumCharts({
                   const item = active && payload?.[0]?.payload as { fullName: string; margin: number } | undefined;
                   if (!item) return null;
                   return (
-                    <div className="rounded-xl border border-white/15 bg-[#18181b]/95 px-3.5 py-2.5 text-xs text-white shadow-xl backdrop-blur-md">
-                      <p className="font-bold text-white">{item.fullName}</p>
-                      <p className="mt-1 text-emerald-300">
+                    <div className="rounded-xl border border-white/15 bg-[#111827]/95 px-4 py-3 text-xs text-white shadow-xl backdrop-blur-md">
+                      <p className="text-sm font-bold text-white">{item.fullName}</p>
+                      <p className="mt-1.5 text-emerald-300">
                         {t.marginLabel}: <strong>{item.margin.toFixed(1)}%</strong>
                       </p>
                     </div>
@@ -728,15 +710,15 @@ export function PremiumCharts({
       <div className="gs-an-bottom-grid">
         <motion.div className="gs-exec-panel gs-an-health" initial={{opacity:0,y:15}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.15}} transition={{duration:.48}}>
           <div className="gs-exec-panel__heading"><h3>{t.stockHealth}</h3></div>
-          <div className="relative mt-2 h-[260px]">
+          <div className="relative my-2 h-[250px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={donutData}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={74}
-                  outerRadius={104}
+                  innerRadius={72}
+                  outerRadius={102}
                   paddingAngle={3}
                   stroke="var(--home-card)"
                   strokeWidth={3}
@@ -755,8 +737,8 @@ export function PremiumCharts({
                     const total = products.length || 1;
                     const share = ((item.value / total) * 100).toFixed(0);
                     return (
-                      <div className="rounded-xl border border-white/15 bg-[#18181b]/95 px-3.5 py-2.5 text-xs text-white shadow-xl backdrop-blur-md">
-                        <p className="font-bold text-white">{item.name}</p>
+                      <div className="rounded-xl border border-white/15 bg-[#111827]/95 px-4 py-3 text-xs text-white shadow-xl backdrop-blur-md">
+                        <p className="text-sm font-bold text-white">{item.name}</p>
                         <p className="mt-1 text-zinc-200">
                           <strong>{item.value}</strong> {t.products.toLowerCase()} ({share}%)
                         </p>
@@ -768,27 +750,27 @@ export function PremiumCharts({
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="text-center">
-                <p className="text-3xl font-semibold tracking-[-0.05em]">
+                <p className="text-3xl font-bold tracking-[-0.05em]">
                   {totalUnits}
                 </p>
-                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--home-muted)]">
+                <p className="mt-0.5 text-xs font-bold uppercase tracking-[0.1em] text-[var(--home-muted)]">
                   {t.units}
                 </p>
               </div>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2.5">
             {donutData.map((item) => (
               <div
                 key={item.name}
                 className="rounded-2xl border border-[var(--home-border)] bg-[var(--home-bg)] p-3"
               >
                 <div
-                  className="h-2.5 w-2.5 rounded-full"
+                  className="h-3 w-3 rounded-full"
                   style={{ background: item.fill }}
                 />
-                <p className="mt-2 text-lg font-semibold">{item.value}</p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--home-muted)]">
+                <p className="mt-2 text-xl font-bold tabular-nums">{item.value}</p>
+                <p className="mt-0.5 text-xs font-semibold text-[var(--home-muted)]">
                   {item.name}
                 </p>
               </div>
@@ -796,78 +778,124 @@ export function PremiumCharts({
           </div>
         </motion.div>
 
-        <div className="gs-an-values">
-          <ValueCard
-            icon={<Boxes size={18} />}
-            label={t.inventoryValue}
-            value={money(inventoryCost)}
-          />
-          <ValueCard
-            icon={<PackageCheck size={18} />}
-            label={t.retailValue}
-            value={money(retailValue)}
-          />
-          <ValueCard
-            icon={<TrendingUp size={18} />}
-            label={t.potentialGross}
-            value={money(potentialGross)}
-          />
-          <ValueCard
-            icon={<PackageX size={18} />}
-            label={t.products}
-            value={String(products.length)}
-          />
+        <div className="gs-an-bento">
+          {/* Tarjeta Hero de Ganancia bruta potencial con barra comparativa */}
+          <motion.article
+            className="gs-an-bento-hero"
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.44 }}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[var(--home-accent)] text-white shadow-sm">
+                  <TrendingUp size={20} />
+                </span>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.06em] text-[var(--home-muted)]">
+                    {t.potentialGross}
+                  </p>
+                  <p className="mt-0.5 text-2xl font-extrabold tracking-[-0.04em] text-[var(--home-text)] sm:text-3xl tabular-nums">
+                    {money(potentialGross)}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--apex-accent-soft)] px-3 py-1.5 text-xs font-bold text-[var(--home-accent)]">
+                {language === "es" ? "Rentabilidad proyectada" : "Projected return"}: {pct(potentialMarginPct)}
+              </span>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-[var(--home-muted)]">
+                <span>{t.inventoryValue}: <strong className="text-[var(--home-text)]">{money(inventoryCost)}</strong></span>
+                <span>{t.retailValue}: <strong className="text-[var(--home-text)]">{money(retailValue)}</strong></span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--home-bg)] border border-[var(--home-border)]">
+                <div
+                  className="h-full rounded-full bg-[var(--home-accent)] transition-all duration-500"
+                  style={{ width: `${costRatioPct}%` }}
+                />
+              </div>
+            </div>
+          </motion.article>
+
+          {/* Tarjeta 2: Costo del inventario */}
+          <motion.article
+            className="gs-an-bento-card"
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.44, delay: 0.05 }}
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--apex-accent-soft)] text-[var(--home-accent)]">
+                <Boxes size={19} />
+              </span>
+              <p className="text-xs font-bold text-[var(--home-muted)]">{t.inventoryValue}</p>
+            </div>
+            <div>
+              <p className="text-xl font-extrabold tracking-[-0.03em] text-[var(--home-text)] sm:text-2xl tabular-nums">
+                {money(inventoryCost)}
+              </p>
+              <p className="mt-1 text-xs font-medium text-[var(--home-muted)]">
+                {language === "es" ? "Capital invertido en mercadería actual" : "Capital invested in current stock"}
+              </p>
+            </div>
+          </motion.article>
+
+          {/* Tarjeta 3: Valor potencial de venta */}
+          <motion.article
+            className="gs-an-bento-card"
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.44, delay: 0.1 }}
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--apex-accent-soft)] text-[var(--home-accent)]">
+                <PackageCheck size={19} />
+              </span>
+              <p className="text-xs font-bold text-[var(--home-muted)]">{t.retailValue}</p>
+            </div>
+            <div>
+              <p className="text-xl font-extrabold tracking-[-0.03em] text-[var(--home-text)] sm:text-2xl tabular-nums">
+                {money(retailValue)}
+              </p>
+              <p className="mt-1 text-xs font-medium text-[var(--home-muted)]">
+                {language === "es" ? "Facturación estimada al liquidar stock" : "Estimated revenue from full stock"}
+              </p>
+            </div>
+          </motion.article>
+
+          {/* Tarjeta 4 horizontal: Productos activos + Resumen de unidades */}
+          <motion.article
+            className="gs-an-bento-wide"
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.44, delay: 0.14 }}
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[var(--apex-accent-soft)] text-[var(--home-accent)]">
+                <Layers size={20} />
+              </span>
+              <div>
+                <p className="text-xs font-bold text-[var(--home-muted)]">{t.products}</p>
+                <p className="text-xl font-extrabold tracking-[-0.03em] text-[var(--home-text)] tabular-nums">
+                  {products.length} <span className="text-sm font-semibold text-[var(--home-muted)]">SKUs · {totalUnits} {t.units}</span>
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-xl border border-[var(--home-border)] bg-[var(--home-bg)] px-3 py-2 text-xs font-bold text-[var(--home-text)]">
+                {t.avgMargin}: {costedProducts.length ? `${avgMargin.toFixed(1)}%` : "—"}
+              </span>
+            </div>
+          </motion.article>
         </div>
       </div>
     </section>
-  );
-}
-
-function SeriesStat({
-  label,
-  value,
-  change,
-  markerClass
-}: {
-  label: string;
-  value: string;
-  change: number | null;
-  markerClass: string;
-}) {
-  const positive = change !== null && change > 0;
-  const negative = change !== null && change < 0;
-
-  return (
-    <div className="gs-an-series-stat">
-      <div className="flex items-center gap-2">
-        <span className={`gs-an-marker ${markerClass}`} />
-        <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--home-muted)]">
-          {label}
-        </p>
-      </div>
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <p className="truncate text-sm font-semibold">{value}</p>
-        {change !== null && (
-          <span
-            className={
-              "flex shrink-0 items-center gap-1 text-[10px] font-semibold " +
-              (positive
-                ? "text-emerald-600"
-                : negative
-                  ? "text-red-500"
-                  : "text-[var(--home-muted)]")
-            }
-          >
-            {positive ? (
-              <ArrowUpRight size={12} />
-            ) : negative ? (
-              <ArrowDownRight size={12} />
-            ) : null}
-            {Math.abs(change).toFixed(1)}%
-          </span>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -908,7 +936,7 @@ function Metric({icon,label,hint,amount,format,positive}:{
       </div>
       <p className="gs-exec-kpi__label">{label}</p>
       <CountUp amount={amount} format={format}/>
-      {hint && <p className="mt-1.5 text-[11px] font-medium opacity-75">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs font-medium opacity-80">{hint}</p>}
     </article>
   </motion.div>;
 }
@@ -916,10 +944,8 @@ function Metric({icon,label,hint,amount,format,positive}:{
 function SmallStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="gs-an-small-stat">
-      <p className="text-[9.5px] uppercase tracking-[0.08em] text-[var(--home-muted)]">
-        {label}
-      </p>
-      <p className="mt-1 text-xs font-semibold">{value}</p>
+      <p>{label}</p>
+      <p>{value}</p>
     </div>
   );
 }
@@ -936,31 +962,5 @@ function ChartPanel({
       <div className="gs-exec-panel__heading"><h3>{title}</h3></div>
       <div className="gs-an-plot__chart">{children}</div>
     </motion.section>
-  );
-}
-
-function ValueCard({
-  icon,
-  label,
-  value
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <motion.article className="gs-an-value gs-exec-kpi" initial={{opacity:0,y:12}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.15}} transition={{duration:.44}}>
-      <span className="gs-exec-kpi__icon">
-        {icon}
-      </span>
-      <div className="mt-3">
-        <p className="gs-exec-kpi__label">
-          {label}
-        </p>
-        <p className="gs-an-value__figure">
-          {value}
-        </p>
-      </div>
-    </motion.article>
   );
 }
