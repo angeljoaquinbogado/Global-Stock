@@ -4370,6 +4370,7 @@ export function BusinessWorkspace({
 
             {activeModule === "settings" && (
               <SettingsModule
+                demoMode={demoMode}
                   workspaceScale={workspaceScale}
                   setWorkspaceScale={setWorkspaceScale}
                 labels={labels}
@@ -6067,6 +6068,7 @@ function SettingsModule({
   locale: string;
   workspaceScale: "starter" | "commerce" | "enterprise";
   setWorkspaceScale: (scale: "starter" | "commerce" | "enterprise") => void;
+demoMode?: boolean;
 }) {
   const [businessCategoryId, setBusinessCategoryId] = useState(() =>
     typeof window === "undefined" ? "almacen" :
