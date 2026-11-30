@@ -6051,7 +6051,8 @@ function SettingsModule({
   saveBusinessName,
   locale,
   workspaceScale,
-  setWorkspaceScale,
+  setWorkspaceScale,,
+  demoMode = false
 }: {
   labels: (typeof copy)[LanguageCode];
   language: LanguageCode;
