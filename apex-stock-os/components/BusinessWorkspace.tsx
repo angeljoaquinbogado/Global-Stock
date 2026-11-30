@@ -489,7 +489,7 @@ const copy: Record<
       notes: "Agenda",
       operations: "Negocios / Locales",
       arca: "ARCA Facturación",
-      account: "Cuenta / Cuentas",
+      account: "Cuenta",
       settings: "Configuración"
     },
     more: "Menú",
@@ -599,7 +599,7 @@ const copy: Record<
       notes: "Agenda",
       operations: "Businesses / Locations",
       arca: "ARCA Invoicing",
-      account: "Account / Accounts",
+      account: "Account",
       settings: "Settings"
     },
     more: "Menu",
@@ -709,7 +709,7 @@ const copy: Record<
       notes: "Agenda",
       operations: "Negócios / Locais",
       arca: "ARCA Faturamento",
-      account: "Conta / Contas",
+      account: "Conta",
       settings: "Configurações"
     },
     more: "Menu",
@@ -819,7 +819,7 @@ const copy: Record<
       notes: "Agenda",
       operations: "Entreprises / Sites",
       arca: "Facturation ARCA",
-      account: "Compte / Comptes",
+      account: "Compte",
       settings: "Paramètres"
     },
     more: "Menu",
@@ -929,7 +929,7 @@ const copy: Record<
       notes: "Agenda",
       operations: "Betriebe / Standorte",
       arca: "ARCA Rechnungen",
-      account: "Konto / Konten",
+      account: "Konto",
       settings: "Einstellungen"
     },
     more: "Menü",
@@ -1209,6 +1209,17 @@ export function BusinessWorkspace({
   const reduceMotion = useReducedMotion();
 
   const [activeModule, setActiveModule] = useState<ModuleId>("overview");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (
+      params.get("module") === "online" ||
+      params.has("store_oauth") ||
+      params.has("store_connection")
+    ) {
+      setActiveModule("online");
+    }
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   type WorkspaceScale = "starter" | "commerce" | "enterprise";
   const [workspaceScale, setWorkspaceScale] = useState<WorkspaceScale>(() => {
@@ -3966,7 +3977,7 @@ export function BusinessWorkspace({
             <div className="hidden min-w-0 lg:block">
               <div className="flex items-center gap-2">
                 <Logo className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8F0000]">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--apex-accent)]">
                   Global Stock
                 </p>
               </div>
@@ -3980,6 +3991,22 @@ export function BusinessWorkspace({
               >
                 {labels.nav[activeModule]}
               </motion.h1>
+              {(() => {
+                const sub =
+                  activeModule === "inventory" ? labels.inventorySubtitle :
+                  activeModule === "cash" ? (language === "es" ? "Escaneá artículos, aplicá promociones, abrí o cerrá turnos y controlá el arqueo." : labels.posSubtitle) :
+                  activeModule === "online" ? (language === "es" ? "Conectá tus tiendas online para importar catálogo, precios, fotos y stock en un clic." : "") :
+                  activeModule === "purchases" ? labels.purchasesSubtitle :
+                  activeModule === "suppliers" ? labels.suppliersSubtitle :
+                  activeModule === "activities" ? labels.activitiesSubtitle :
+                  activeModule === "settings" ? labels.settingsSubtitle :
+                  "";
+                return sub ? (
+                  <p className="mt-0.5 max-w-2xl truncate text-xs text-[var(--apex-muted)]">
+                    {sub}
+                  </p>
+                ) : null;
+              })()}
             </div>
 
             <div className="ml-auto flex items-center gap-2">
@@ -6383,27 +6410,16 @@ function ChartCard({
 }
 
 function PageIntro({
-  title,
   subtitle
 }: {
   title: string;
   subtitle: string;
 }) {
+  if (!subtitle) return null;
   return (
-    <section>
-      <div className="flex items-center gap-2">
-        <Logo className="h-5 w-5 shrink-0" aria-hidden="true" />
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#8F0000]">
-          Global Stock
-        </p>
-      </div>
-      <h2 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
-        {title}
-      </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--apex-muted)]">
-        {subtitle}
-      </p>
-    </section>
+    <p className="text-xs leading-5 text-[var(--apex-muted)] lg:hidden">
+      {subtitle}
+    </p>
   );
 }
 
