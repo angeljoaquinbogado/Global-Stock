@@ -49,11 +49,11 @@ const copy: Record<LanguageCode, AccountCopy> = {
     profileHint: "Información visible en comprobantes, cierres de caja y auditoría de movimientos.",
     fullNameLabel: "Nombre y apellido",
     roleLabel: "Rol en el negocio",
-    roleValue: "Propietario · Administrador general",
+    roleValue: "Fundador · Propietario",
     emailLabel: "Correo electrónico",
     phoneLabel: "Teléfono de contacto",
     branchLabel: "Sucursal principal",
-    branchValue: "Casa Central · Zona Norte",
+    branchValue: "Casa Central · Zona Norte, Buenos Aires",
     planBadge: "Plan Comercio Activo",
     activeStatus: "Cuenta verificada",
     saveBtn: "Guardar cambios",
@@ -174,9 +174,9 @@ export function WorkspaceAccountPanel({
   demoMode: boolean;
   onSignOut: () => void;
 }) {
-  const [fullName, setFullName] = useState("Martín Pereyra");
-  const [email, setEmail] = useState("administracion@comerciocentral.com.ar");
-  const [phone, setPhone] = useState("+54 11 4829-6140");
+  const [fullName, setFullName] = useState("Angel Joaquín Bogado");
+  const [email, setEmail] = useState("joaco@globalstock.app");
+  const [phone, setPhone] = useState("+54 11 7081-6047");
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -218,7 +218,7 @@ export function WorkspaceAccountPanel({
       <p className="text-sm text-[var(--apex-muted)]">{t.subtitle}</p>
 
       {/* Tarjeta superior de identidad */}
-      <section className="apex-card p-5 sm:p-6">
+      <section className="apex-card overflow-hidden border-[#8F0000]/20 bg-gradient-to-br from-[#8F0000]/[0.06] via-[var(--apex-surface)] to-[var(--apex-surface)] p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#8F0000] to-[#5c0000] text-lg font-bold tracking-tight text-white shadow-sm">
@@ -313,7 +313,7 @@ export function WorkspaceAccountPanel({
 
           <button
             type="submit"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#8F0000] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#a60000]"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--apex-accent)] px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
           >
             {saved ? <Check size={16} /> : <Save size={16} />}
             {saved ? t.savedMsg : t.saveBtn}

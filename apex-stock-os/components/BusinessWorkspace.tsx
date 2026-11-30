@@ -6174,7 +6174,7 @@ function SettingsModule({
       />
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <section className="apex-card p-5 xl:col-span-2">
+        <section className="apex-card border-[#8F0000]/18 bg-gradient-to-br from-[#8F0000]/[0.04] via-[var(--apex-surface)] to-[var(--apex-surface)] p-5 xl:col-span-2">
           <div className="max-w-3xl">
             <h3 className="text-sm font-semibold">
               {settingsCopy.profile}
@@ -6251,7 +6251,7 @@ function SettingsModule({
           </button>
         </section>
 
-        <section className="apex-card p-5 xl:col-span-2" aria-label="Perfil operativo del negocio">
+        <section className="apex-card border-emerald-600/18 bg-gradient-to-br from-emerald-500/[0.04] via-[var(--apex-surface)] to-[var(--apex-surface)] p-5 xl:col-span-2" aria-label="Perfil operativo del negocio">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold">
@@ -6321,7 +6321,7 @@ function SettingsModule({
           />
         </div>
 
-        <NewsletterPreferences />
+        <NewsletterPreferences demoMode={demoMode} />
 
         {typeof window !== "undefined" &&
           Boolean((window as typeof window & { ReactNativeWebView?: { postMessage: (v:string)=>void } }).ReactNativeWebView) && (

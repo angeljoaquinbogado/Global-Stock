@@ -281,7 +281,7 @@ export function FxCenter({
   const [target, setTarget] = useState<Currency>(
     normalizedDefault === "USD" ? "EUR" : "USD"
   );
-  const [amount, setAmount] = useState("1");
+  const [amount, setAmount] = useState("100000");
   const [market, setMarket] = useState<FxMarket>("oficial");
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [matrix, setMatrix] = useState<
@@ -410,7 +410,7 @@ export function FxCenter({
 
   return (
     <section className="apex-card overflow-visible">
-      <div className="border-b border-[var(--apex-border)] p-5">
+      <div className="border-b border-[var(--apex-border)] bg-gradient-to-r from-[var(--apex-accent-soft)] via-transparent to-emerald-500/[0.04] p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
