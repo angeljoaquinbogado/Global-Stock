@@ -448,9 +448,11 @@ export function PremiumCharts({
                 if(current[series.key] && Object.values(current).filter(Boolean).length === 1) return current;
                 return {...current, [series.key]: !current[series.key]};
               })}
-              className={"gs-an-legend__item gs-an-legend__item--" + series.key + (visibleSeries[series.key] ? " is-visible" : "")}>
+              aria-label={`${series.label}: ${visibleSeries[series.key] ? (language === "es" ? "visible" : language === "pt" ? "visível" : language === "fr" ? "visible" : language === "de" ? "sichtbar" : "visible") : (language === "es" ? "oculta" : language === "pt" ? "oculta" : language === "fr" ? "masquée" : language === "de" ? "ausgeblendet" : "hidden")}`}
+              className={"gs-an-legend__item gs-an-legend__item--" + series.key + (visibleSeries[series.key] ? " is-visible" : " is-hidden")}>
               <span className="gs-an-legend__mark" aria-hidden="true" />
-              {series.label}
+              <span className="gs-an-legend__label">{series.label}</span>
+              <span className="gs-an-legend__state">{visibleSeries[series.key] ? (language === "es" ? "Visible" : language === "pt" ? "Visível" : language === "fr" ? "Visible" : language === "de" ? "Sichtbar" : "Visible") : (language === "es" ? "Oculta" : language === "pt" ? "Oculta" : language === "fr" ? "Masquée" : language === "de" ? "Aus" : "Hidden")}</span>
             </button>
           ))}
         </div>
