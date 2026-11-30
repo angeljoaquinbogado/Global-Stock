@@ -20,9 +20,9 @@
 .gs-an-premium .gs-an-series-stat p{color:var(--home-muted)}
 .gs-an-premium .gs-an-series-stat p.truncate{color:var(--home-text)}
 .gs-an-premium .gs-an-series-stat .gs-an-marker{display:inline-block;width:20px;height:5px;border-radius:40px}
-.gs-an-premium .gs-an-marker--accent{background:var(--home-accent)}
-.gs-an-premium .gs-an-marker--muted{background:var(--home-muted)}
-.gs-an-premium .gs-an-marker--text{background:var(--home-text)}
+.gs-an-premium .gs-an-marker--accent{background:var(--gs-chart-revenue)}
+.gs-an-premium .gs-an-marker--muted{background:var(--gs-chart-cost)}
+.gs-an-premium .gs-an-marker--text{background:var(--gs-chart-profit)}
 .gs-an-premium .gs-an-chart-frame{height:clamp(295px,31vw,398px);min-width:0;border:1px solid var(--home-border);border-radius:18px;background:linear-gradient(180deg,var(--home-card),var(--home-bg));padding:13px 11px}
 .gs-an-premium .gs-an-split-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
 .gs-an-premium .gs-an-bottom-grid{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr);gap:16px}

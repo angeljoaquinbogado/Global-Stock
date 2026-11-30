@@ -324,9 +324,9 @@ export function PremiumCharts({
     [...data].sort((a, b) => a.profit - b.profit)[0] ?? null;
 
   const donutData = [
-    { name: t.normal, value: normal, fill: "var(--home-accent)" },
-    { name: t.low, value: low, fill: "#D97706" },
-    { name: t.out, value: out, fill: "#DC2626" }
+    { name: t.normal, value: normal, fill: "var(--gs-status-normal)" },
+    { name: t.low, value: low, fill: "var(--gs-status-low)" },
+    { name: t.out, value: out, fill: "var(--gs-status-out)" }
   ];
 
   const totalRevenueInPeriod = data.reduce((sum, row) => sum + row.revenue, 0);
@@ -568,8 +568,7 @@ export function PremiumCharts({
                     <Bar
                       dataKey="cost"
                       name={t.cost}
-                      fill="var(--home-text)"
-                      fillOpacity={.85}
+                      fill="var(--gs-chart-cost)"
                       maxBarSize={31}
                       radius={[4,4,0,0]}
                       isAnimationActive={!reduced}
@@ -581,7 +580,7 @@ export function PremiumCharts({
                       type="linear"
                       dataKey="profit"
                       name={t.profit}
-                      stroke="var(--gs-an-profit-ink)"
+                      stroke="var(--gs-chart-profit)"
                       strokeWidth={2.8}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -590,7 +589,7 @@ export function PremiumCharts({
                         r:5.5,
                         stroke:"var(--home-card)",
                         strokeWidth:2.5,
-                        fill:"var(--gs-an-profit-ink)"
+                        fill:"var(--gs-chart-profit)"
                       }}
                       isAnimationActive={!reduced}
                       animationDuration={880}
@@ -655,7 +654,7 @@ export function PremiumCharts({
               <Bar
                 dataKey="stock"
                 name={t.available}
-                fill="var(--home-accent)"
+                fill="var(--gs-chart-revenue)"
                 radius={[8, 8, 2, 2]}
                 isAnimationActive={!reduced}
                 animationDuration={850}
@@ -663,8 +662,8 @@ export function PremiumCharts({
               <Bar
                 dataKey="min"
                 name={t.minStock}
-                fill="var(--home-muted)"
-                fillOpacity={0.55}
+                fill="var(--gs-chart-cost)"
+                fillOpacity={0.65}
                 radius={[8, 8, 2, 2]}
                 isAnimationActive={!reduced}
                 animationDuration={850}
@@ -716,7 +715,7 @@ export function PremiumCharts({
               />
               <Bar
                 dataKey="margin"
-                fill="var(--home-accent)"
+                fill="var(--gs-chart-revenue)"
                 radius={[0, 8, 8, 0]}
                 isAnimationActive={!reduced}
                 animationDuration={850}
